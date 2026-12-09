@@ -1,112 +1,99 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { htmlToMarkdown } from '../../lib/markdown/turndownSetup';
 import { renderMarkdownToHtml } from '../../lib/markdown/markdownPreview';
-import { uploadClip } from '../../lib/api/clips';
 import { usePagePicker } from '../hooks/usePagePicker';
-
-interface QuickClipViewProps {
-  onBack: () => void;
-}
 
 interface Picked {
   markdown: string;
-  sourceUrl: string;
 }
 
-export function QuickClipView({ onBack }: QuickClipViewProps) {
+export function QuickClipView() {
   const [picked, setPicked] = useState<Picked | null>(null);
-  const [title, setTitle] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const pendingTabRef = useRef<chrome.tabs.Tab | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const handlePicked = useCallback((html: string) => {
-    const tab = pendingTabRef.current;
-    setPicked({ markdown: htmlToMarkdown(html), sourceUrl: tab?.url ?? '' });
-    setTitle(tab?.title ?? '');
-    setUploaded(false);
-    setUploadError(null);
+    setPicked({ markdown: htmlToMarkdown(html) });
+    setCopied(false);
+    setCopyError(null);
   }, []);
   const { picking, pickError, start, cancel } = usePagePicker(handlePicked);
 
   async function handlePick() {
-    const tab = await start();
-    pendingTabRef.current = tab;
+    await start();
   }
 
   const renderedHtml = useMemo(() => (picked ? renderMarkdownToHtml(picked.markdown) : ''), [picked]);
 
-  async function handleUpload() {
+  async function handleCopy() {
     if (!picked) return;
-    setUploading(true);
-    setUploadError(null);
+    setCopyError(null);
     try {
-      await uploadClip({
-        markdown: picked.markdown,
-        sourceUrl: picked.sourceUrl,
-        title: title || 'Untitled',
-        clippedAt: new Date().toISOString(),
-        metadata: { extensionVersion: chrome.runtime.getManifest().version },
-      });
-      setUploaded(true);
-      setTimeout(() => setUploaded(false), 1500);
+      await navigator.clipboard.writeText(picked.markdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed.');
-    } finally {
-      setUploading(false);
+      setCopyError(err instanceof Error ? err.message : 'Copy failed.');
     }
   }
 
-  return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <h2 style={{ fontSize: 16, margin: 0 }}>Quick clip</h2>
-        <button onClick={onBack} style={secondaryButtonStyle}>
-          Back
-        </button>
-      </div>
+  function handleClear() {
+    setPicked(null);
+    setCopied(false);
+    setCopyError(null);
+  }
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+  const hasMarkdown = !!picked?.markdown;
+
+  return (
+    <div
+      style={{
+        height: '100%',
+        boxSizing: 'border-box',
+        padding: 16,
+        display: 'flex',
+        flexDirection: 'column',
+        fontFamily: 'sans-serif',
+        color: '#202124',
+      }}
+    >
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexShrink: 0 }}>
         <button onClick={handlePick} disabled={picking} style={primaryButtonStyle}>
-          {picking ? 'Picking…' : 'Pick element'}
+          {picking ? 'Picking…' : 'Pick'}
         </button>
-        {picked && (
-          <button onClick={handleUpload} disabled={uploading} style={secondaryButtonStyle}>
-            {uploading ? 'Uploading…' : uploaded ? 'Uploaded!' : 'Upload'}
+        {picking && (
+          <button onClick={cancel} style={secondaryButtonStyle}>
+            Cancel
           </button>
+        )}
+        {hasMarkdown && (
+          <>
+            <button onClick={handleCopy} style={secondaryButtonStyle}>
+              {copied ? 'Copied!' : 'Copy'}
+            </button>
+            <button onClick={handleClear} style={secondaryButtonStyle}>
+              Clear
+            </button>
+          </>
         )}
       </div>
 
       {pickError && <div style={errorStyle}>{pickError}</div>}
-      {uploadError && <div style={errorStyle}>{uploadError}</div>}
+      {copyError && <div style={errorStyle}>{copyError}</div>}
 
       {picking && (
         <div
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
             background: '#e8f0fe',
             color: '#174ea6',
             padding: '8px 10px',
             borderRadius: 4,
             fontSize: 12,
             marginBottom: 12,
+            flexShrink: 0,
           }}
         >
-          <span>Click an element in the page to clip it — Esc to cancel</span>
-          <button onClick={cancel} style={{ ...linkButtonStyle, color: '#174ea6' }}>
-            Cancel
-          </button>
+          Click an element in the page to clip it — Esc to cancel
         </div>
       )}
 
@@ -153,20 +140,11 @@ const secondaryButtonStyle: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-const linkButtonStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  color: '#1a73e8',
-  fontSize: 12,
-  cursor: 'pointer',
-  padding: 0,
-};
-
 const previewBoxStyle: React.CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
-  minHeight: 200,
-  maxHeight: 400,
+  flex: 1,
+  minHeight: 0,
   overflow: 'auto',
   fontSize: 13,
   padding: '8px 12px',

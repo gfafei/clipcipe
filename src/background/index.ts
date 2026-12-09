@@ -12,16 +12,6 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onMessage.addListener(
   (message: BackgroundRequest, _sender, sendResponse: (response: CommandAck) => void) => {
-    if (message.type === 'contentScript/ensureInjected') {
-      chrome.scripting
-        .executeScript({ target: { tabId: message.tabId }, files: ['content.js'] })
-        .then(() => sendResponse({ ok: true }))
-        .catch((error) =>
-          sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }),
-        );
-      return true; // keep the message channel open for the async executeScript response
-    }
-
     if (message.type === 'picker/start') {
       void startPicking(message.tabId).then(sendResponse);
       return true;

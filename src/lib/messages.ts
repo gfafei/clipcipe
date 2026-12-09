@@ -1,18 +1,11 @@
-// Discriminated-union message protocol (see PLAN.md "Message protocol").
-
-import type { Template } from './types';
-
-// Panel -> Background (chrome.runtime.sendMessage)
-export interface EnsureContentScriptInjectedMessage {
-  type: 'contentScript/ensureInjected';
-  tabId: number;
-}
+// Discriminated-union message protocol between the side panel and the
+// background service worker (see background/picker.ts).
 
 // Starts an element-picking session on the given tab via the debugger
-// protocol (see background/picker.ts) — the response only acknowledges the
-// session started; the picked element's HTML arrives later as a separate
-// push message (PickerSelectedMessage), since the user's click can come long
-// after this call returns.
+// protocol — the response only acknowledges the session started; the picked
+// element's HTML arrives later as a separate push message
+// (PickerSelectedMessage), since the user's click can come long after this
+// call returns.
 export interface PickerStartMessage {
   type: 'picker/start';
   tabId: number;
@@ -24,7 +17,7 @@ export interface PickerStopMessage {
   type: 'picker/stop';
 }
 
-export type BackgroundRequest = EnsureContentScriptInjectedMessage | PickerStartMessage | PickerStopMessage;
+export type BackgroundRequest = PickerStartMessage | PickerStopMessage;
 
 export interface CommandAck {
   ok: boolean;
@@ -46,27 +39,3 @@ export interface PickerCancelledMessage {
 }
 
 export type PickerEvent = PickerSelectedMessage | PickerCancelledMessage;
-
-// Panel -> Content script (chrome.tabs.sendMessage, background bypassed)
-export interface ExtractRunMessage {
-  type: 'extract/run';
-  template: Template;
-}
-
-export type ContentScriptRequest = ExtractRunMessage;
-
-export interface ExtractResultMessage {
-  type: 'extract/result';
-  markdown: string;
-  values: Record<string, string>;
-  missingFieldKeys: string[];
-  usedReadabilityFallback: boolean;
-  sourceUrl: string;
-}
-
-export interface ExtractErrorMessage {
-  type: 'extract/error';
-  message: string;
-}
-
-export type ContentScriptResponse = ExtractResultMessage | ExtractErrorMessage;

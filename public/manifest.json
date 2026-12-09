@@ -2,11 +2,8 @@
   "manifest_version": 3,
   "name": "Clipcipe",
   "version": "0.1.0",
-  "description": "Clip web pages to Markdown using per-site templates.",
-  "permissions": ["storage", "scripting", "sidePanel", "activeTab", "alarms", "tabs", "debugger"],
-  "optional_permissions": [],
-  "host_permissions": [],
-  "optional_host_permissions": ["<all_urls>"],
+  "description": "Pick an element on any page and clip it to Markdown.",
+  "permissions": ["sidePanel", "tabs", "debugger"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
