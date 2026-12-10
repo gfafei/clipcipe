@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
+import type { PickMode } from '../../lib/messages';
 import { htmlToMarkdown } from '../../lib/markdown/turndownSetup';
 import { renderMarkdownToHtml } from '../../lib/markdown/markdownPreview';
 import { usePagePicker } from '../hooks/usePagePicker';
+import { HelpModal } from './HelpModal';
 
 interface Picked {
   markdown: string;
@@ -11,16 +13,19 @@ export function QuickClipView() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [mode, setMode] = useState<PickMode>('single');
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const handlePicked = useCallback((html: string) => {
     setPicked({ markdown: htmlToMarkdown(html) });
     setCopied(false);
     setCopyError(null);
   }, []);
-  const { picking, pickError, start, cancel } = usePagePicker(handlePicked);
+  const { picking, mode: activeMode, phase, startName, rangeWarning, pickError, start, cancel } =
+    usePagePicker(handlePicked);
 
   async function handlePick() {
-    await start();
+    await start(mode);
   }
 
   const renderedHtml = useMemo(() => (picked ? renderMarkdownToHtml(picked.markdown) : ''), [picked]);
@@ -59,7 +64,7 @@ export function QuickClipView() {
     >
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexShrink: 0 }}>
         <button onClick={handlePick} disabled={picking} style={primaryButtonStyle}>
-          {picking ? 'Picking…' : 'Pick'}
+          {picking ? 'Picking…' : mode === 'range' ? 'Pick range' : 'Pick'}
         </button>
         {picking && (
           <button onClick={cancel} style={secondaryButtonStyle}>
@@ -76,25 +81,53 @@ export function QuickClipView() {
             </button>
           </>
         )}
+        <button
+          onClick={() => setHelpOpen(true)}
+          disabled={picking}
+          style={{ ...secondaryButtonStyle, marginLeft: 'auto' }}
+          aria-label="Help"
+          title="How to use Clipcipe"
+        >
+          Help
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: 0, marginBottom: 12, flexShrink: 0 }} role="group" aria-label="Pick mode">
+        <button
+          onClick={() => setMode('single')}
+          disabled={picking}
+          style={mode === 'single' ? modeButtonActiveStyle : modeButtonStyle}
+        >
+          Single
+        </button>
+        <button
+          onClick={() => setMode('range')}
+          disabled={picking}
+          style={{ ...(mode === 'range' ? modeButtonActiveStyle : modeButtonStyle), borderLeft: 'none' }}
+        >
+          Range
+        </button>
       </div>
 
       {pickError && <div style={errorStyle}>{pickError}</div>}
       {copyError && <div style={errorStyle}>{copyError}</div>}
 
-      {picking && (
-        <div
-          style={{
-            background: '#e8f0fe',
-            color: '#174ea6',
-            padding: '8px 10px',
-            borderRadius: 4,
-            fontSize: 12,
-            marginBottom: 12,
-            flexShrink: 0,
-          }}
-        >
-          Click an element in the page to clip it — Esc to cancel
-        </div>
+      {picking && activeMode === 'single' && (
+        <div style={infoStyle}>Click an element in the page to clip it — Esc to cancel</div>
+      )}
+
+      {picking && activeMode === 'range' && phase === 'start' && (
+        <div style={infoStyle}>Step 1 of 2 — click the first element of the range. Esc to cancel</div>
+      )}
+
+      {picking && activeMode === 'range' && phase === 'end' && (
+        <>
+          <div style={{ ...infoStyle, background: '#fef7e0', color: '#7c4a00' }}>
+            Step 2 of 2 — click the last element. It must share the same parent as the start
+            {startName ? ` (<${startName}>)` : ''}; everything in between is clipped.
+          </div>
+          {rangeWarning && <div style={warningStyle}>{rangeWarning}</div>}
+        </>
       )}
 
       {picked && (
@@ -107,6 +140,8 @@ export function QuickClipView() {
           />
         </>
       )}
+
+      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }
@@ -118,6 +153,41 @@ const errorStyle: React.CSSProperties = {
   borderRadius: 4,
   fontSize: 12,
   marginBottom: 12,
+};
+
+const warningStyle: React.CSSProperties = {
+  background: '#fef7e0',
+  color: '#7c4a00',
+  padding: '8px 10px',
+  borderRadius: 4,
+  fontSize: 12,
+  marginBottom: 12,
+};
+
+const infoStyle: React.CSSProperties = {
+  background: '#e8f0fe',
+  color: '#174ea6',
+  padding: '8px 10px',
+  borderRadius: 4,
+  fontSize: 12,
+  marginBottom: 12,
+  flexShrink: 0,
+};
+
+const modeButtonStyle: React.CSSProperties = {
+  background: '#fff',
+  color: '#333',
+  border: '1px solid #ccc',
+  padding: '4px 12px',
+  fontSize: 12,
+  cursor: 'pointer',
+};
+
+const modeButtonActiveStyle: React.CSSProperties = {
+  ...modeButtonStyle,
+  background: '#e8f0fe',
+  color: '#174ea6',
+  borderColor: '#1a73e8',
 };
 
 const primaryButtonStyle: React.CSSProperties = {

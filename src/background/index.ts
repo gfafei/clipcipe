@@ -13,7 +13,7 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onMessage.addListener(
   (message: BackgroundRequest, _sender, sendResponse: (response: CommandAck) => void) => {
     if (message.type === 'picker/start') {
-      void startPicking(message.tabId).then(sendResponse);
+      void startPicking(message.tabId, message.mode).then(sendResponse);
       return true;
     }
 
